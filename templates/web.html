@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek 虚拟助手对话系统</title>
+    <!-- 统一依赖CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@6/dist/browser/pixi.min.js"></script>
+    <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display/dist/cubism4.min.js"></script>
+   
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary-color: #6f42c1;
+            --secondary-color: #20c997;
+            --dark-color: #343a40;
+            --light-color: #f8f9fa;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--light-color);
+            padding: 20px;
+        }
+        
+        .app-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            color: var(--dark-color);
+            overflow: hidden;
+            margin: 0 auto;
+            max-width: 1400px;
+        }
+        
+        .app-header {
+            background: var(--primary-color);
+            color: white;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        
+        .sidebar {
+            background: var(--light-color);
+            padding: 1.5rem;
+            height: 100%;
+            border-right: 1px solid #dee2e6;
+        }
+        
+        .memory-controls {
+            margin-bottom: 1.5rem;
+        }
+        
+        .main-content {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .chat-section {
+            flex: 1;
+        }
+        
+        .live2d-section {
+            width: 350px;
+        }
+        
+        .chat-container {
+            height: 500px;
+            overflow-y: auto;
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+        }
+        
+        .message {
+            margin-bottom: 1rem;
+            display: flex;
+        }
+        
+        .user-message {
+            justify-content: flex-end;
+        }
+        
+        .ai-message {
+            justify-content: flex-start;
+        }
+        
+        .message-content {
+            max-width: 70%;
+            padding: 0.75rem 1rem;
+            border-radius: 18px;
+        }
+        
+        .user-message .message-content {
+            background: var(--primary-color);
+            color: white;
+        }
+        
+        .ai-message .message-content {
+            background: #e9ecef;
+            color: var(--dark-color);
+        }
+        
+        .input-area {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .memory-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 1rem;
+        }
+        
+        .memory-item {
+            padding: 0.5rem;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 0.9rem;
+        }
+        
+        .btn-primary {
+            background: var(--primary-color);
+            border: none;
+        }
+        
+        .btn-primary:hover {
+            background: #5a32a3;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            border: none;
+        }
+        
+        .audio-control {
+            margin-top: 1rem;
+            text-align: center;
+        }
+        
+        .feature-icon {
+            font-size: 1.2rem;
+            margin-right: 0.5rem;
+        }
+        
+        .instructions {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-top: 1.5rem;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .status-online {
+            background-color: #28a745;
+        }
+        
+        .status-offline {
+            background-color: #dc3545;
+        }
+        
+        /* Live2D区域样式：固定容器尺寸 */
+        .live2d-container {
+            text-align: center;
+            background-color: #f0f4f8;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            width: 350px;
+            height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            padding: 0;
+        }
+        
+        #live2d-canvas {
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        
+        .live2d-placeholder {
+            color: #6c757d;
+            font-style: italic;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1;
+        }
+        
+        .model-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        
+        .control-btn {
+            flex: 1;
+            min-width: 30%;
+            transition: all 0.2s ease;
+        }
+        
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        
+        .notification {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 16px;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        .notification.show {
+            opacity: 1;
+        }
+        
+        .debug-info {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-top: 5px;
+            text-align: center;
+        }
+        
+        /* CDN加载失败提示 */
+        .cdn-error {
+            color: #dc3545;
+            font-weight: bold;
+            text-align: center;
+            padding: 1rem;
+            background: rgba(255, 220, 220, 0.8);
+            border-radius: 8px;
+            margin: 1rem 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container app-container">
+        <div class="app-header">
+            <h1><i class="fas fa-brain"></i> DeepSeek 虚拟助手对话系统</h1>
+            <p class="mb-0">与Live2D虚拟角色的智能交互体验</p>
+            <p>
+                <span class="status-indicator" id="apiStatus"></span>
+                <span id="apiStatusText">检查API连接...</span>
+                <span class="status-indicator" id="live2dStatus" style="margin-left: 10px;"></span>
+                <span id="live2dStatusText">连接虚拟角色...</span>
+            </p>
+        </div>
+        
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-3 p-0">
+                <div class="sidebar">
+                    <div class="memory-controls">
+                        <h4><i class="fas fa-database feature-icon"></i>记忆管理</h4>
+                        <div class="d-grid gap-2">
+                            <button id="forgetAllBtn" class="btn btn-danger">
+                                <i class="fas fa-trash"></i> 忘记所有记忆
+                            </button>
+                        </div>
+                        
+                        <div class="mt-3">
+                            <h5>删除特定记忆</h5>
+                            <div class="input-group">
+                                <input type="text" id="specificMemory" class="form-control" placeholder="输入要忘记的内容">
+                                <button id="forgetSpecificBtn" class="btn btn-outline-danger">删除</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="memory-section">
+                        <h4><i class="fas fa-history feature-icon"></i>当前记忆</h4>
+                        <div class="memory-list" id="memoryList">
+                            <div class="text-center py-3 text-muted">
+                                <i class="fas fa-spinner fa-spin"></i> 加载中...
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="instructions">
+                        <h4><i class="fas fa-info-circle feature-icon"></i>使用说明</h4>
+                        <ul class="ps-3">
+                            <li>输入消息与AI进行对话</li>
+                            <li>虚拟角色会根据对话内容做出反应</li>
+                            <li>点击角色可触发随机动画</li>
+                            <li>使用控制按钮调整角色大小和位置</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 主内容区域 -->
+            <div class="col-md-9 p-4">
+                <div class="main-content">
+                    <!-- 聊天区域 -->
+                    <div class="chat-section">
+                        <!-- CDN加载失败提示（默认隐藏） -->
+                        <div id="cdnError" class="cdn-error" style="display: none;">
+                            <i class="fas fa-exclamation-triangle"></i> 依赖资源加载失败，请检查网络或刷新页面！
+                        </div>
+                        
+                        <div class="chat-container" id="chatContainer">
+                            <div class="message ai-message">
+                                <div class="message-content">
+                                    您好！我是您的AI助手，旁边是我的虚拟形象。我们可以进行自然对话，我会记住我们的交流内容哦~
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="input-area">
+                            <input type="text" id="userInput" class="form-control" placeholder="输入您的消息..." autocomplete="off">
+                            <button id="sendBtn" class="btn btn-primary">
+                                <i class="fas fa-paper-plane"></i> 发送
+                            </button>
+                        </div>
+                        
+                        <div class="audio-control" id="audioControl" style="display: none;">
+                            <h5><i class="fas fa-volume-up"></i> 语音合成</h5>
+                            <audio id="audioPlayer" controls class="w-100"></audio>
+                        </div>
+                    </div>
+                    
+                    <!-- Live2D角色区域 -->
+                    <div class="live2d-section">
+                        <h4><i class="fas fa-user-robot"></i> 虚拟助手</h4>
+                        <div class="live2d-container">
+                            <div id="live2dPlaceholder" class="live2d-placeholder">
+                                虚拟角色加载中...
+                            </div>
+                            <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">加载中...</span>
+                                </div>
+                            </div>
+                            <div class="notification" id="notification"></div>
+                            <canvas id="live2d-canvas"></canvas>
+                        </div>
+                        <div class="debug-info" id="debugInfo">模型状态: 初始化中</div>
+                        <div class="card mt-3">
+                            <div class="card-body">
+                                <h5 class="card-title">角色控制</h5>
+                                <p class="card-text">使用按钮调整角色大小和位置</p>
+                                <button class="btn btn-secondary w-100 mb-2" onclick="triggerRandomAnimation()">
+                                    <i class="fas fa-random"></i> 随机动画
+                                </button>
+                                
+                                <div class="model-controls">
+                                    <button class="btn btn-outline-primary control-btn" onclick="scaleModel(0.1)">
+                                        <i class="fas fa-search-plus"></i> 放大
+                                    </button>
+                                    <button class="btn btn-outline-primary control-btn" onclick="scaleModel(-0.1)">
+                                        <i class="fas fa-search-minus"></i> 缩小
+                                    </button>
+                                    <button class="btn btn-outline-primary control-btn" onclick="resetModelPosition()">
+                                        <i class="fas fa-compress-arrows-alt"></i> 重置位置
+                                    </button>
+                                </div>
+                                <!-- 重新加载模型按钮 -->
+                                <button class="btn btn-outline-secondary w-100 mt-2" onclick="reloadLive2DModel()">
+                                    <i class="fas fa-refresh"></i> 重新加载模型
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script>
+        // API基础URL
+        const API_BASE_URL = 'http://localhost:5000';
+        // Live2D模型路径（对应后端/static/models路由）
+        const LIVE2D_MODEL_PATH = '/static/models/白薄荷挑染_vts/白薄荷挑染.model3.json';
+        
+        // 初始化WebSocket连接
+        const socket = io.connect(API_BASE_URL);
+        
+        // Live2D模型相关变量（全局）
+        let live2dModel = null;
+        let app = null;
+        let modelLoaded = false;  // 状态变量
+        let currentHoverPart = null;
+        let defaultScale = 1;  // 存储默认缩放比例
+        let defaultPosition = {x: 0, y: 0};  // 存储默认位置
+        // 取景框参数（固定，与CSS一致）
+        const VIEWPORT_WIDTH = 350;  // 容器宽度
+        const VIEWPORT_HEIGHT = 400; // 容器高度
+        const TOP_MARGIN = 10;       // 顶部边距（顶部对齐时预留少量空间，不紧贴边框）
+        
+        // 口型同步变量
+        let audioSyncTimer = null;  // 同步定时器
+        let currentRmsData = [];    // 当前音频的RMS数据
+        let frameDuration = 0.02;   // 每帧时长（与后端一致：20ms）
+
+        // 模型状态判断
+        function isModelAvailable() {
+            const available = modelLoaded && live2dModel !== null;
+            console.log(`模型可用性检查: ${available} (状态: ${modelLoaded}, 对象存在: ${live2dModel !== null})`);
+            return available;
+        }
+
+        // 更新调试信息显示
+        function updateDebugInfo() {
+            const debugInfo = document.getElementById('debugInfo');
+            const statusText = modelLoaded ? '已加载' : '未加载';
+            const modelExists = live2dModel ? '存在' : '不存在';
+            const scaleInfo = live2dModel ? `缩放: ${live2dModel.scale.x.toFixed(2)}` : '无缩放';
+            const posInfo = live2dModel ? `位置: (${live2dModel.x.toFixed(0)}, ${live2dModel.y.toFixed(0)})` : '无位置';
+            debugInfo.textContent = `模型状态: ${statusText} | ${modelExists} | ${scaleInfo} | ${posInfo}`;
+        }
+        
+        // 显示通知
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 1500);
+        }
+        
+        // 检测CDN加载失败
+        window.addEventListener('error', function(e) {
+            if (e.target.tagName === 'SCRIPT' && e.target.src.includes('cdn.jsdelivr.net')) {
+                document.getElementById('cdnError').style.display = 'block';
+                document.getElementById('live2dPlaceholder').textContent = '依赖资源加载失败，请检查网络！';
+                showNotification('依赖资源加载失败');
+            }
+        });
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const chatContainer = document.getElementById('chatContainer');
+            const userInput = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const forgetAllBtn = document.getElementById('forgetAllBtn');
+            const forgetSpecificBtn = document.getElementById('forgetSpecificBtn');
+            const specificMemory = document.getElementById('specificMemory');
+            const memoryList = document.getElementById('memoryList');
+            const audioControl = document.getElementById('audioControl');
+            const audioPlayer = document.getElementById('audioPlayer');
+            const apiStatus = document.getElementById('apiStatus');
+            const apiStatusText = document.getElementById('apiStatusText');
+            const live2dStatus = document.getElementById('live2dStatus');
+            const live2dStatusText = document.getElementById('live2dStatusText');
+            const live2dPlaceholder = document.getElementById('live2dPlaceholder');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const canvas = document.getElementById('live2d-canvas');
+            
+            // 定期检查模型状态和更新调试信息
+            setInterval(() => {
+                if (live2dModel && !modelLoaded) {
+                    console.log('检测到模型已加载但状态未更新，强制更新状态');
+                    modelLoaded = true;
+                    live2dStatus.className = 'status-indicator status-online';
+                    live2dStatusText.textContent = '虚拟角色已就绪';
+                    live2dPlaceholder.style.display = 'none';
+                }
+                updateDebugInfo();
+            }, 200);
+            
+            // 检查关键依赖
+            if (typeof PIXI === 'undefined' || typeof PIXI.live2d === 'undefined' || typeof PIXI.live2d.Live2DModel === 'undefined') {
+                document.getElementById('cdnError').style.display = 'block';
+                live2dPlaceholder.textContent = 'Live2D SDK加载失败，请刷新页面重试！';
+                live2dStatus.className = 'status-indicator status-offline';
+                live2dStatusText.textContent = 'SDK加载失败';
+                showNotification('Live2D SDK加载失败');
+                updateDebugInfo();
+                return;
+            }
+            
+            // 注册Ticker
+            PIXI.live2d.Live2DModel.registerTicker(PIXI.Ticker);
+
+            // 加载Live2D模型
+            window.loadModel = async function() {
+                try {
+                    loadingOverlay.style.display = 'flex';
+                    live2dPlaceholder.textContent = '正在加载模型...';
+                    showNotification('正在加载模型...');
+                    modelLoaded = false; // 重置状态
+                    
+                    // 初始化PIXI应用
+                    if (!app) {
+                        app = new PIXI.Application({
+                            view: canvas,
+                            autoStart: true,
+                            transparent: true,
+                            width: VIEWPORT_WIDTH,
+                            height: VIEWPORT_HEIGHT,
+                            backgroundAlpha: 0
+                        });
+                        console.log('PIXI应用初始化完成');
+                    }
+                    
+                    // 清除现有模型
+                    if (live2dModel) {
+                        app.stage.removeChild(live2dModel);
+                        live2dModel.destroy();
+                        live2dModel = null;
+                        console.log('旧模型已移除');
+                    }
+                    
+                    // 加载模型
+                    const { Live2DModel } = PIXI.live2d;
+                    const modelOptions = {
+                        autoUpdate: true,
+                        autoFocus: true,
+                        motionPreload: PIXI.live2d.MotionPreloadStrategy.NONE,
+                        onError: (err) => { throw new Error(`模型文件加载失败: ${err.message}`); }
+                    };
+                    
+                    console.log('开始加载模型:', LIVE2D_MODEL_PATH);
+                    live2dModel = await Live2DModel.from(LIVE2D_MODEL_PATH, modelOptions);
+                    console.log('模型文件加载完成');
+                    
+                    // 顶部对齐的初始缩放与位置
+                    const maxAvailableHeight = VIEWPORT_HEIGHT - TOP_MARGIN; // 最大可用高度（顶部留10px）
+                    defaultScale = maxAvailableHeight / live2dModel.height;  // 缩放比例=可用高度/模型原始高度
+                    defaultScale = Math.min(defaultScale, 0.5); // 限制最大缩放
+                    defaultScale = Math.max(defaultScale, 0.1); // 限制最小缩放
+                    live2dModel.scale.set(defaultScale);
+                    
+                    // 顶部对齐设置
+                    live2dModel.anchor.set(0.5, 0); // 顶部中心锚点
+                    defaultPosition.x = VIEWPORT_WIDTH / 2; // 水平居中
+                    defaultPosition.y = TOP_MARGIN; // 顶部对齐
+                    live2dModel.position.set(defaultPosition.x, defaultPosition.y);
+                    
+                    // 添加到舞台
+                    app.stage.addChild(live2dModel);
+                    console.log('模型已添加到舞台（顶部对齐）', {
+                        模型原始高度: live2dModel.height,
+                        默认缩放: defaultScale,
+                        缩放后高度: live2dModel.height * defaultScale,
+                        顶部边距: TOP_MARGIN,
+                        默认位置: defaultPosition
+                    });
+                    
+                    // 模型加载完成状态
+                    modelLoaded = true;
+                    live2dStatus.className = 'status-indicator status-online';
+                    live2dStatusText.textContent = '虚拟角色已就绪';
+                    
+                    // 事件监听
+                    live2dModel.on('load', () => {
+                        console.log('模型加载完成事件触发');
+                        modelLoaded = true;
+                        showNotification('模型加载完成');
+                    });
+                    live2dModel.on('error', (err) => {
+                        console.error('模型错误:', err);
+                        live2dPlaceholder.textContent = '模型错误: ' + err.message;
+                        showNotification('模型错误: ' + err.message);
+                    });
+                    
+                    // 设置交互事件（不含拖拽功能）
+                    setupModelInteractions(live2dModel);
+                    
+                    // 隐藏占位符
+                    live2dPlaceholder.style.display = 'none';
+                    loadingOverlay.style.display = 'none';
+                    
+                    console.log('Live2D模型加载成功');
+                    showNotification('模型加载成功');
+                    
+                    return live2dModel;
+                } catch (error) {
+                    console.error('Live2D模型加载失败:', error);
+                    live2dPlaceholder.textContent = '模型加载失败: ' + error.message;
+                    loadingOverlay.style.display = 'none';
+                    showNotification('模型加载失败: ' + error.message);
+                    throw error;
+                }
+            }
+
+            // 初始化Live2D模型
+            initLive2D();
+            
+            // 检查API连接状态
+            checkApiStatus();
+            
+            // 初始化 - 加载记忆
+            loadMemories();
+            
+            // 发送消息事件绑定
+            sendBtn.addEventListener('click', sendMessage);
+            userInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    sendMessage();
+                }
+            });
+            
+            // 忘记所有记忆
+            forgetAllBtn.addEventListener('click', function() {
+                if (confirm('确定要删除所有记忆吗？此操作不可撤销。')) {
+                    forgetAllMemories();
+                }
+            });
+            
+            // 忘记特定记忆
+            forgetSpecificBtn.addEventListener('click', function() {
+                const memoryContent = specificMemory.value.trim();
+                if (!memoryContent) {
+                    alert('请输入要忘记的记忆内容');
+                    return;
+                }
+                
+                forgetSpecificMemory(memoryContent);
+            });
+            
+            // WebSocket事件处理
+            socket.on('connect', function() {
+                console.log('WebSocket连接成功');
+                live2dStatus.className = 'status-indicator status-online';
+                live2dStatusText.textContent = '虚拟角色已连接';
+            });
+            
+            socket.on('disconnect', function() {
+                console.log('WebSocket连接断开');
+                live2dStatus.className = 'status-indicator status-offline';
+                live2dStatusText.textContent = '虚拟角色已断开';
+            });
+            
+            socket.on('new_message', function(data) {
+                console.log('收到新消息:', data);
+                handleMessageForAnimation(data);
+
+                // 口型同步
+                if (data.audio_url && data.rms_data && audioPlayer.src === data.audio_url) {
+                    currentRmsData = data.rms_data;
+                    if (!audioPlayer.paused) {
+                        syncMouthWithAudio(audioPlayer);
+                    }
+                }
+            });
+            
+            socket.on('animation_trigger', function(data) {
+                console.log('收到动画触发指令:', data);
+                if (isModelAvailable()) {
+                    if (data.type === 'random') {
+                        triggerRandomMotion();
+                    }
+                }
+            });
+
+
+            // 初始化Live2D模型
+            function initLive2D() {
+                try {
+                    loadingOverlay.style.display = 'flex';
+                    live2dPlaceholder.style.display = 'block';
+                    live2dPlaceholder.textContent = '正在初始化Live2D...';
+                    showNotification('正在初始化模型...');
+                    
+                    // 初始化PIXI应用
+                    if (!app) {
+                        app = new PIXI.Application({
+                            view: canvas,
+                            autoStart: true,
+                            transparent: true,
+                            width: VIEWPORT_WIDTH,
+                            height: VIEWPORT_HEIGHT,
+                            backgroundAlpha: 0
+                        });
+                        console.log('PIXI应用初始化完成');
+                    } else {
+                        app.stage.removeChildren();
+                    }
+                    
+                    // 加载模型
+                    loadModel().then(model => {
+                        console.log('Live2D模型初始化完成');
+                    }).catch(error => {
+                        console.error('Live2D初始化失败:', error);
+                        live2dPlaceholder.textContent = '初始化失败: ' + error.message;
+                        loadingOverlay.style.display = 'none';
+                        showNotification('初始化失败: ' + error.message);
+                    });
+                    
+                } catch (error) {
+                    console.error('Live2D初始化错误:', error);
+                    loadingOverlay.style.display = 'none';
+                    live2dPlaceholder.textContent = '初始化错误: ' + error.message;
+                    showNotification('初始化错误: ' + error.message);
+                }
+            }
+            
+            // 设置模型交互（不含拖拽功能）
+            function setupModelInteractions(model) {
+                if (!model) {
+                    console.error('模型未定义，无法设置交互');
+                    return;
+                }
+                
+                // 启用交互
+                model.interactive = true;
+                model.buttonMode = true; // 鼠标悬停时显示手型光标
+                
+                // 扩大点击区域
+                model.hitArea = new PIXI.Rectangle(
+                    -model.width * model.anchor.x * model.scale.x, 
+                    -model.height * model.anchor.y * model.scale.y, 
+                    model.width * model.scale.x, 
+                    model.height * model.scale.y
+                );
+                
+                // 悬停效果
+                const originalAlpha = model.alpha;
+                model.on('pointerover', () => {
+                    model.alpha = 0.9; // 悬停时略微透明
+                });
+                model.on('pointerout', () => {
+                    model.alpha = originalAlpha; // 离开时恢复
+                });
+                
+                // 点击事件（触发动画）
+                model.on('hit', (hitAreas) => {
+                    console.log('检测到点击区域:', hitAreas);
+                    triggerRandomMotion();
+                    socket.emit('trigger_animation', { type: 'random' });
+                });
+                model.on('pointerdown', (event) => {
+                    const point = event.data.getLocalPosition(model);
+                    model.tap(point.x, point.y);
+                });
+                
+                console.log('模型交互已设置（无拖拽功能）');
+            }
+            
+            // 触发随机动作
+            function triggerRandomMotion() {
+                if (!isModelAvailable()) {
+                    showNotification('模型未加载，无法执行动作');
+                    return;
+                }
+                
+                console.log('触发随机动作');
+                try {
+                    const motionGroups = live2dModel.motionGroups || {};
+                    const allMotions = Object.values(motionGroups).flat();
+                    
+                    if (allMotions.length > 0) {
+                        const randomMotion = allMotions[Math.floor(Math.random() * allMotions.length)];
+                        live2dModel.motion(randomMotion.group, randomMotion.index);
+                        showNotification('执行随机动画');
+                    } else {
+                        // 无动作时用缩放动画替代
+                        const originalScale = live2dModel.scale.x;
+                        live2dModel.scale.set(originalScale * 1.1);
+                        setTimeout(() => live2dModel.scale.set(originalScale), 300);
+                        console.warn('模型无可用动作，使用缩放动画替代');
+                        showNotification('执行缩放动画');
+                    }
+                } catch (error) {
+                    console.error('触发动作失败:', error);
+                    const originalScale = live2dModel.scale.x;
+                    live2dModel.scale.set(originalScale * 1.1);
+                    setTimeout(() => live2dModel.scale.set(originalScale), 300);
+                    showNotification('动画执行失败');
+                }
+            }
+            
+            // 根据消息内容自动调整角色动作
+            function handleMessageForAnimation(data) {
+                if (!isModelAvailable()) return;
+                
+                const message = (data.message || '').toLowerCase();
+                const response = (data.response || '').toLowerCase();
+                
+                // 长消息或关键词触发动作
+                if (message.length > 30 || response.length > 50 ||
+                    message.includes('你好') || message.includes('嗨') || 
+                    message.includes('hello') || message.includes('hi') ||
+                    message.includes('再见') || message.includes('拜拜') || 
+                    message.includes('bye')) {
+                    triggerRandomMotion();
+                }
+            }
+            
+            // 检查API连接状态
+            function checkApiStatus() {
+                fetch(`${API_BASE_URL}/get_memories?user_id=test_user_1`)
+                .then(response => {
+                    if (response.ok) {
+                        apiStatus.className = 'status-indicator status-online';
+                        apiStatusText.textContent = 'API连接正常';
+                    } else {
+                        apiStatus.className = 'status-indicator status-offline';
+                        apiStatusText.textContent = 'API连接失败';
+                    }
+                })
+                .catch(error => {
+                    console.error('API连接检查失败:', error);
+                    apiStatus.className = 'status-indicator status-offline';
+                    apiStatusText.textContent = 'API连接失败';
+                });
+            }
+            
+            // 发送消息函数
+            function sendMessage() {
+                const message = userInput.value.trim();
+                if (!message) return;
+                
+                // 添加用户消息到聊天界面
+                addMessageToChat(message, 'user');
+                userInput.value = '';
+                
+                // 通过WebSocket发送消息
+                socket.emit('chat_message', {
+                    sender: 'user',
+                    message: message
+                });
+                
+                // 显示AI正在思考
+                const thinkingMsg = addMessageToChat('思考中...', 'ai');
+                
+                // 发送请求到后端
+                fetch(`${API_BASE_URL}/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        user_id: 'test_user_1'
+                    })
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP错误: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    // 移除"思考中"消息
+                    chatContainer.removeChild(thinkingMsg);
+                    // 添加AI回复
+                    addMessageToChat(data.response, 'ai');
+                    
+                    // 处理语音播放（口型同步）
+                    if (data.audio_url && data.rms_data) {
+                        let audioUrl = data.audio_url.startsWith('http') 
+                            ? data.audio_url 
+                            : `${API_BASE_URL}${data.audio_url.startsWith('/') ? '' : '/'}${data.audio_url}`;
+                        
+                        currentRmsData = data.rms_data;
+                        audioPlayer.src = audioUrl;
+                        audioControl.style.display = 'block';
+                        
+                        audioPlayer.onplay = function() {
+                            syncMouthWithAudio(audioPlayer);
+                        };
+                        audioPlayer.onpause = stopMouthSync;
+                        audioPlayer.onended = stopMouthSync;
+                        
+                        // 尝试自动播放
+                        audioPlayer.play().catch(e => {
+                            console.log('自动播放被阻止，请点击播放按钮:', e);
+                            audioPlayer.addEventListener('play', () => syncMouthWithAudio(audioPlayer), { once: true });
+                        });
+                    }
+                    
+                    // 刷新记忆列表
+                    loadMemories();
+                })
+                .catch(error => {
+                    console.error('对话错误:', error);
+                    chatContainer.removeChild(thinkingMsg);
+                    addMessageToChat('抱歉，发生了错误，请稍后再试。', 'ai');
+                });
+            }
+            
+            // 添加消息到聊天界面
+            function addMessageToChat(content, sender) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${sender}-message`;
+                
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'message-content';
+                contentDiv.textContent = content;
+                
+                messageDiv.appendChild(contentDiv);
+                chatContainer.appendChild(messageDiv);
+                // 滚动到底部
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+                
+                return messageDiv;
+            }
+            
+            // 加载所有记忆
+            function loadMemories() {
+                fetch(`${API_BASE_URL}/get_memories?user_id=test_user_1`)
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP错误: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    memoryList.innerHTML = '';
+                    if (data.memories && data.memories.length > 0) {
+                        data.memories.forEach(memory => {
+                            const item = document.createElement('div');
+                            item.className = 'memory-item';
+                            item.textContent = memory.content;
+                            memoryList.appendChild(item);
+                        });
+                    } else {
+                        memoryList.innerHTML = '<div class="text-center py-3 text-muted">暂无记忆</div>';
+                    }
+                })
+                .catch(error => {
+                    console.error('加载记忆失败:', error);
+                    memoryList.innerHTML = '<div class="text-center py-3 text-danger">加载记忆失败</div>';
+                });
+            }
+            
+            // 忘记所有记忆
+            function forgetAllMemories() {
+                fetch(`${API_BASE_URL}/forget_all`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: 'test_user_1' })
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP错误: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        alert('所有记忆已成功删除');
+                        loadMemories();
+                        addMessageToChat('✅ 已成功忘记所有记忆，现在我是一个全新的AI助手！', 'ai');
+                    } else {
+                        alert('删除记忆失败: ' + (data.message || '未知错误'));
+                    }
+                })
+                .catch(error => {
+                    console.error('删除记忆错误:', error);
+                    alert('删除记忆时发生错误');
+                });
+            }
+            
+            // 忘记特定记忆
+            function forgetSpecificMemory(memoryContent) {
+                fetch(`${API_BASE_URL}/forget_specific`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: 'test_user_1',
+                        memory_content: memoryContent
+                    })
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP错误: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        alert(`已删除 ${data.deleted_count} 条相关记忆`);
+                        specificMemory.value = '';
+                        loadMemories();
+                        addMessageToChat(`✅ 已尝试忘记与'${memoryContent}'相关的记忆`, 'ai');
+                    } else {
+                        alert('删除特定记忆失败: ' + (data.message || '未知错误'));
+                    }
+                })
+                .catch(error => {
+                    console.error('删除特定记忆错误:', error);
+                    alert('删除特定记忆时发生错误');
+                });
+            }
+            
+            // 口型同步
+            function syncMouthWithAudio(audioElement) {
+                if (audioSyncTimer) {
+                    clearInterval(audioSyncTimer);
+                }
+
+                if (!isModelAvailable() || currentRmsData.length === 0) {
+                    return;
+                }
+
+                audioSyncTimer = setInterval(() => {
+                    const currentTime = audioElement.currentTime;
+                    const frameIndex = Math.floor(currentTime / frameDuration);
+                    
+                    const rms = frameIndex < currentRmsData.length 
+                        ? currentRmsData[frameIndex] 
+                        : 0;
+                    
+                    live2dModel.internalModel.coreModel.setParameterValueById("ParamMouthOpenY", rms, 0.5);
+
+                    if (currentTime >= audioElement.duration) {
+                        clearInterval(audioSyncTimer);
+                        live2dModel.internalModel.coreModel.setParameterValueById("ParamMouthOpenY", 0.1, 0.5);
+                    }
+                }, frameDuration * 1000);
+            }
+            
+            // 停止口型同步
+            function stopMouthSync() {
+                if (audioSyncTimer) {
+                    clearInterval(audioSyncTimer);
+                    audioSyncTimer = null;
+                }
+                if (isModelAvailable()) {
+                    live2dModel.internalModel.coreModel.setParameterValueById("ParamMouthOpenY", 0, 0.5);
+                }
+            }
+        });
+        
+        // 缩放函数（顶部对齐）
+        window.scaleModel = function(scaleAmount) {
+            console.log('缩放按钮被点击，缩放值:', scaleAmount);
+            if (!isModelAvailable()) {
+                showNotification('模型未加载，无法缩放');
+                return;
+            }
+            
+            // 1. 获取当前参数
+            const currentScale = live2dModel.scale.x;
+            const modelHeight = live2dModel.height; // 模型原始高度
+            let newScale = currentScale + scaleAmount;
+            
+            // 2. 计算缩放边界（顶部对齐核心：底部不超出容器，顶部不偏移）
+            const maxAvailableHeight = VIEWPORT_HEIGHT - TOP_MARGIN; // 最大可用高度（容器高度 - 顶部边距）
+            const maxScale = maxAvailableHeight / modelHeight; // 最大缩放比例
+            const minScale = 0.1; // 最小缩放：避免模型过小
+            
+            // 3. 限制缩放范围
+            if (newScale < minScale) {
+                newScale = minScale;
+                showNotification('已达到最小尺寸（避免模型过小）');
+            } else if (newScale > maxScale) {
+                newScale = maxScale;
+                showNotification('已达到最大尺寸（避免底部超出）');
+            } else {
+                showNotification(scaleAmount > 0 ? '放大模型' : '缩小模型');
+            }
+            
+            // 4. 应用缩放（Y坐标锁定在顶部边距）
+            live2dModel.scale.set(newScale);
+            live2dModel.position.y = TOP_MARGIN;
+            
+            // 5. 水平居中
+            live2dModel.position.x = VIEWPORT_WIDTH / 2;
+        }
+        
+        // 重置位置（恢复顶部对齐的默认状态）
+        window.resetModelPosition = function() {
+            console.log('重置位置按钮被点击');
+            if (!isModelAvailable() || !app) {
+                showNotification('模型未加载，无法重置位置');
+                return;
+            }
+            
+            // 1. 恢复默认缩放
+            live2dModel.scale.set(defaultScale);
+            // 2. 恢复默认位置（水平居中 + 顶部对齐）
+            live2dModel.position.set(defaultPosition.x, defaultPosition.y);
+            
+            showNotification('已重置模型位置（顶部对齐）');
+        }
+        
+        // 重新加载Live2D模型
+        window.reloadLive2DModel = function() {
+            console.log('重新加载模型按钮被点击');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const live2dPlaceholder = document.getElementById('live2dPlaceholder');
+            
+            loadingOverlay.style.display = 'flex';
+            live2dPlaceholder.textContent = '正在重新加载模型...';
+            showNotification('正在重新加载模型...');
+            
+            if (typeof window.loadModel === 'function') {
+                window.loadModel().catch(error => {
+                    console.error('重新加载模型失败:', error);
+                    live2dPlaceholder.textContent = '重新加载失败: ' + error.message;
+                    loadingOverlay.style.display = 'none';
+                    showNotification('重新加载失败');
+                });
+            } else {
+                live2dPlaceholder.textContent = '加载函数未初始化，请刷新页面！';
+                loadingOverlay.style.display = 'none';
+                showNotification('加载函数未初始化');
+            }
+        }
+        
+        // 触发随机动画
+        window.triggerRandomAnimation = function() {
+            console.log('随机动画按钮被点击');
+            socket.emit('trigger_animation', { type: 'random' });
+            
+            if (isModelAvailable()) {
+                const motionGroups = live2dModel.motionGroups || {};
+                const allMotions = Object.values(motionGroups).flat();
+                if (allMotions.length > 0) {
+                    const randomMotion = allMotions[Math.floor(Math.random() * allMotions.length)];
+                    live2dModel.motion(randomMotion.group, randomMotion.index);
+                    showNotification('执行随机动画');
+                } else {
+                    const originalScale = live2dModel.scale.x;
+                    live2dModel.scale.set(originalScale * 1.1);
+                    setTimeout(() => live2dModel.scale.set(originalScale), 300);
+                    showNotification('执行缩放动画');
+                }
+            } else {
+                showNotification('模型未加载，无法执行动画');
+                console.log('模型未加载，无法执行动画');
+            }
+        }
+    </script>
+</body>
+</html>

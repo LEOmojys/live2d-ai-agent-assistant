@@ -1,0 +1,11 @@
+# Optional TTS dependencies.
+#
+# IMPORTANT:
+# IndexTTS pins an older transformers/tokenizers stack that conflicts with the
+# core memory/evaluation environment in requirements.txt.
+# Install this only in a separate TTS-focused environment if you need speech.
+
+indextts==0.1.4
+matplotlib==3.8.2
+transformers==4.36.2
+tokenizers==0.15.0

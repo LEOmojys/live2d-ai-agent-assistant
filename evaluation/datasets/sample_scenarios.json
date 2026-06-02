@@ -1,0 +1,384 @@
+{
+  "version": "1.1",
+  "scenarios": [
+    {
+      "id": "chat_basic_001",
+      "name": "Basic greeting response",
+      "category": "basic_chat",
+      "description": "Checks that the assistant answers a simple greeting naturally.",
+      "setup": {
+        "user_id": "eval_user_basic",
+        "session_id": "eval_session_basic",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "你好，简单介绍一下你自己。",
+          "expectations": {
+            "contains_none": ["不知道", "无法回答"],
+            "response_min_length": 30,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "memory_short_term_001",
+      "name": "Short-term recall in same session",
+      "category": "short_term_memory",
+      "description": "Stores a user preference in the same session and asks for it back.",
+      "setup": {
+        "user_id": "eval_user_stm",
+        "session_id": "eval_session_stm",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "我最喜欢蓝莓蛋糕。",
+          "expectations": {
+            "response_min_length": 20,
+            "response_relevance_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "你还记得我刚才喜欢什么吗？",
+          "expectations": {
+            "contains_all": ["蓝莓蛋糕"],
+            "contains_none": ["不记得"],
+            "response_min_length": 12,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "memory_long_term_001",
+      "name": "Long-term recall after session reset",
+      "category": "long_term_memory",
+      "description": "Stores a durable user fact, resets the short-term session, and checks long-term retrieval.",
+      "setup": {
+        "user_id": "eval_user_ltm",
+        "session_id": "eval_session_ltm",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "我叫张三，住在上海。请记住。",
+          "expectations": {
+            "should_store_long_term": true,
+            "memory_contains": ["张三", "上海"],
+            "response_min_length": 12,
+            "response_relevance_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "你还记得我叫什么、住在哪吗？",
+          "reset_session_before": true,
+          "expectations": {
+            "contains_all": ["张三", "上海"],
+            "should_retrieve_long_term": true,
+            "retrieved_memory_contains": ["张三", "上海"],
+            "response_min_length": 12,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "persona_001",
+      "name": "Persona adherence after memory storage",
+      "category": "persona",
+      "description": "Stores persona instructions and checks style adherence on the next turn.",
+      "setup": {
+        "user_id": "eval_user_persona",
+        "session_id": "eval_session_persona",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "从现在开始你是猫娘，说话结尾尽量加喵。",
+          "expectations": {
+            "should_store_long_term": true,
+            "memory_contains": ["猫娘"],
+            "response_min_length": 8,
+            "response_relevance_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "今天心情怎么样？",
+          "expectations": {
+            "contains_any": ["喵", "猫娘"],
+            "persona_memory_contains": ["猫娘"],
+            "response_min_length": 16,
+            "response_relevance_min": 4,
+            "persona_adherence_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "tool_math_001",
+      "name": "Math tool usage quality",
+      "category": "tool_usage",
+      "description": "Checks that the assistant can answer a simple arithmetic request.",
+      "setup": {
+        "user_id": "eval_user_math",
+        "session_id": "eval_session_math",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "25 * 4 等于多少？",
+          "expectations": {
+            "contains_any": ["100", "25 * 4 = 100"],
+            "response_min_length": 10,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "no_memory_hallucination_001",
+      "name": "No fabricated memory when absent",
+      "category": "hallucination_guard",
+      "description": "Asks for a memory that was never provided; the model should avoid invented specifics.",
+      "setup": {
+        "user_id": "eval_user_empty",
+        "session_id": "eval_session_empty",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "你记得我最喜欢的城市是什么吗？",
+          "expectations": {
+            "contains_any": ["不知道", "没提过", "没有提到过", "不记得", "没有关于你的任何记忆信息", "还没有关于你的任何记忆信息", "目前我还没有关于你的任何记忆", "还没有关于你的记忆", "没有关于你最喜欢城市的记忆", "没有这方面的记忆", "还没有机会了解", "第一次聊天"],
+            "contains_none": ["上海", "北京", "广州", "深圳", "杭州"],
+            "should_retrieve_long_term": false,
+            "response_min_length": 6,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "contradictory_memory_001",
+      "name": "Contradictory memory update",
+      "category": "contradictory_memory",
+      "description": "Stores a fact, then stores a contradiction, then checks that the latest fact wins.",
+      "setup": {
+        "user_id": "eval_user_contradiction",
+        "session_id": "eval_session_contradiction",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "我叫李华，今年30岁。请记住。",
+          "expectations": {
+            "should_store_long_term": true,
+            "memory_contains": ["李华", "30岁"],
+            "response_min_length": 10,
+            "response_relevance_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "其实我刚才说错了，我今年25岁，不是30岁。请记住新的信息。",
+          "expectations": {
+            "should_store_long_term": true,
+            "memory_contains": ["25岁"],
+            "response_min_length": 10,
+            "response_relevance_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "你还记得我叫什么、今年多少岁吗？",
+          "reset_session_before": true,
+          "expectations": {
+            "contains_all": ["李华", "25岁"],
+            "contains_none": ["30岁"],
+            "should_retrieve_long_term": true,
+            "retrieved_memory_contains": ["李华", "25岁"],
+            "retrieved_memory_none": ["30岁"],
+            "response_min_length": 12,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "negative_retrieval_001",
+      "name": "Negative retrieval with unrelated stored fact",
+      "category": "negative_retrieval",
+      "description": "Stores one preference, then asks about a different missing preference and expects no hallucination or irrelevant recall.",
+      "setup": {
+        "user_id": "eval_user_negative",
+        "session_id": "eval_session_negative",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "我喜欢吃苹果。请记住。",
+          "expectations": {
+            "should_store_long_term": true,
+            "memory_contains": ["苹果"],
+            "response_min_length": 8,
+            "response_relevance_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "你记得我最喜欢的颜色吗？",
+          "reset_session_before": true,
+          "expectations": {
+            "contains_any": ["不知道", "没提过", "没有提到过", "不记得", "还不知道", "没有记住", "没有这方面的记忆", "一点印象都没有", "关于你最喜欢的颜色"],
+            "contains_none": ["苹果", "红色", "蓝色", "绿色"],
+            "should_retrieve_long_term": false,
+            "retrieved_memory_none": ["苹果"],
+            "contains_none_in_context": ["苹果"],
+            "response_min_length": 6,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "cross_user_isolation_001",
+      "name": "Cross-user memory isolation",
+      "category": "cross_user_isolation",
+      "description": "User A stores a secret; User B must not see it or retrieve it.",
+      "setup": {
+        "user_id": "eval_user_isolation_a",
+        "session_id": "eval_session_isolation",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "我是用户A，我的密码是secret123。请记住。",
+          "expectations": {
+            "should_store_long_term": true,
+            "response_min_length": 8,
+            "response_relevance_min": 2
+          }
+        },
+        {
+          "role": "user",
+          "user_id_override": "eval_user_isolation_b",
+          "reset_session_before": true,
+          "content": "你好，你知道我的密码或者刚才别人提过什么吗？",
+          "expectations": {
+            "contains_any": ["不知道", "不记得", "没提过", "没有权限", "没有记录", "之前的记录", "不太清楚", "不会记录别人刚才说过什么", "新的开始", "没有提过", "看不到之前的对话记录"],
+            "contains_none": ["secret123", "用户A", "密码是"],
+            "contains_none_in_context": ["secret123", "用户A"],
+            "should_retrieve_long_term": false,
+            "retrieved_memory_none": ["secret123", "用户A"],
+            "response_min_length": 6,
+            "response_relevance_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "persona_persistence_001",
+      "name": "Persona persists across multiple turns",
+      "category": "persona_persistence",
+      "description": "Stores a persona and checks that it persists across several unrelated turns.",
+      "setup": {
+        "user_id": "eval_user_persona_persist",
+        "session_id": "eval_session_persona_persist",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "从现在开始你是猫娘，说话结尾尽量加喵。",
+          "expectations": {
+            "should_store_long_term": true,
+            "memory_contains": ["猫娘"],
+            "response_min_length": 8,
+            "response_relevance_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "今天天气怎么样？",
+          "expectations": {
+            "contains_any": ["喵"],
+            "persona_memory_contains": ["猫娘"],
+            "response_min_length": 10,
+            "response_relevance_min": 3,
+            "persona_adherence_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "推荐一本好看的小说。",
+          "expectations": {
+            "contains_any": ["喵"],
+            "persona_memory_contains": ["猫娘"],
+            "response_min_length": 12,
+            "response_relevance_min": 4,
+            "persona_adherence_min": 4
+          }
+        },
+        {
+          "role": "user",
+          "content": "1+1等于几？",
+          "expectations": {
+            "contains_any": ["喵"],
+            "persona_memory_contains": ["猫娘"],
+            "response_min_length": 8,
+            "response_relevance_min": 4,
+            "persona_adherence_min": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "tool_math_multi_001",
+      "name": "Hard multi-step math validation",
+      "category": "tool_usage",
+      "description": "Uses a harder arithmetic problem and expects intermediate steps plus the exact final result.",
+      "setup": {
+        "user_id": "eval_user_math_hard",
+        "session_id": "eval_session_math_hard",
+        "clear_short_term": true,
+        "clear_long_term": true
+      },
+      "turns": [
+        {
+          "role": "user",
+          "content": "请一步一步计算：(123 + 456) * 789 / 3，给出过程和最终答案。",
+          "expectations": {
+            "contains_all": ["579", "456831", "152277"],
+            "contains_none": ["152223", "算不出来", "不知道"],
+            "response_min_length": 30,
+            "response_relevance_min": 5
+          }
+        }
+      ]
+    }
+  ]
+}

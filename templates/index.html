@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek 虚拟助手对话系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@6/dist/browser/pixi.min.js"></script>
+    <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display/dist/cubism4.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+</head>
+<body>
+<div class="container app-container">
+    <div class="app-header">
+        <h1><i class="fas fa-brain"></i> DeepSeek 虚拟助手对话系统</h1>
+        <p class="mb-0">与Live2D虚拟角色的智能交互体验</p>
+        <p>
+            <span class="status-indicator" id="apiStatus"></span>
+            <span id="apiStatusText">检查API连接...</span>
+            <span class="status-indicator" id="live2dStatus" style="margin-left:10px"></span>
+            <span id="live2dStatusText">连接虚拟角色...</span>
+        </p>
+    </div>
+
+    <div class="row">
+        <div class="col-md-3 p-0">
+            <div class="sidebar">
+                <div class="memory-controls">
+                    <h4><i class="fas fa-database feature-icon"></i>记忆管理</h4>
+                    <div class="d-grid gap-2">
+                        <button id="forgetAllBtn" class="btn btn-danger"><i class="fas fa-trash"></i> 忘记所有记忆</button>
+                    </div>
+                    <div class="mt-3">
+                        <h5>删除特定记忆</h5>
+                        <div class="input-group">
+                            <input type="text" id="specificMemory" class="form-control" placeholder="输入要忘记的内容">
+                            <button id="forgetSpecificBtn" class="btn btn-outline-danger">删除</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="memory-section">
+                    <h4><i class="fas fa-history feature-icon"></i>当前记忆</h4>
+                    <div class="memory-list" id="memoryList">
+                        <div class="text-center py-3 text-muted"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+                    </div>
+                </div>
+
+                <div class="instructions">
+                    <h4><i class="fas fa-info-circle feature-icon"></i>使用说明</h4>
+                    <ul class="ps-3">
+                        <li>输入消息与AI进行对话</li>
+                        <li>虚拟角色会根据对话内容做出反应</li>
+                        <li>点击角色可触发随机动画</li>
+                        <li>使用控制按钮调整角色大小和位置</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-9 p-4">
+            <div class="main-content">
+                <div class="chat-section">
+                    <div id="cdnError" class="cdn-error" style="display:none">
+                        <i class="fas fa-exclamation-triangle"></i> 依赖资源加载失败，请检查网络或刷新页面！
+                    </div>
+                    <div class="chat-container" id="chatContainer">
+                        <div class="message ai-message">
+                            <div class="message-content">
+                                您好！我是您的AI助手，旁边是我的虚拟形象。我们可以进行自然对话，我会记住我们的交流内容哦~
+                            </div>
+                        </div>
+                    </div>
+                    <div class="voice-status" id="voiceStatus" aria-live="polite">
+                        <span class="voice-dot"></span>
+                        <span id="voiceStatusText">语音待命，回复后我会开口说话</span>
+                    </div>
+                    <div class="input-area">
+                        <input type="text" id="userInput" class="form-control" placeholder="输入您的消息..." autocomplete="off">
+                        <button id="sendBtn" class="btn btn-primary"><i class="fas fa-paper-plane"></i> 发送</button>
+                    </div>
+                    <div class="audio-control" id="audioControl" style="display:none">
+                        <h5><i class="fas fa-volume-up"></i> 语音合成</h5>
+                        <audio id="audioPlayer" controls class="w-100"></audio>
+                    </div>
+                </div>
+
+                <div class="live2d-section">
+                    <h4><i class="fas fa-user-robot"></i> 虚拟助手</h4>
+                    <div class="live2d-container">
+                        <div id="live2dPlaceholder" class="live2d-placeholder">虚拟角色加载中...</div>
+                        <div id="loadingOverlay" class="loading-overlay" style="display:none">
+                            <div class="spinner-border text-primary" role="status"><span class="visually-hidden">加载中...</span></div>
+                        </div>
+                        <div class="notification" id="notification"></div>
+                        <canvas id="live2d-canvas"></canvas>
+                    </div>
+                    <div class="debug-info" id="debugInfo">模型状态: 初始化中</div>
+                    <div class="card mt-3">
+                        <div class="card-body">
+                            <h5 class="card-title">角色控制</h5>
+                            <p class="card-text">使用按钮调整角色大小和位置</p>
+                            <button class="btn btn-secondary w-100 mb-2" onclick="Live2D.triggerRandomAnimation()">
+                                <i class="fas fa-random"></i> 随机动画
+                            </button>
+                            <div class="model-controls">
+                                <button class="btn btn-outline-primary control-btn" onclick="Live2D.scaleModel(0.1)">
+                                    <i class="fas fa-search-plus"></i> 放大
+                                </button>
+                                <button class="btn btn-outline-primary control-btn" onclick="Live2D.scaleModel(-0.1)">
+                                    <i class="fas fa-search-minus"></i> 缩小
+                                </button>
+                                <button class="btn btn-outline-primary control-btn" onclick="Live2D.resetPosition()">
+                                    <i class="fas fa-compress-arrows-alt"></i> 重置位置
+                                </button>
+                            </div>
+                            <button class="btn btn-outline-secondary w-100 mt-2" onclick="Live2D.reloadModel('{{ model_path }}')">
+                                <i class="fas fa-refresh"></i> 重新加载模型
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE_URL = 'http://localhost:5000';
+    const MODEL_PATH = '/static/models/白薄荷挑染_vts/白薄荷挑染.model3.json';
+</script>
+<script src="{{ url_for('static', filename='js/ws.js') }}"></script>
+<script src="{{ url_for('static', filename='js/live2d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        WS.init(API_BASE_URL);
+        Chat.init(API_BASE_URL);
+
+        fetch(`${API_BASE_URL}/get_memories?user_id=test_user_1`)
+            .then((r) => r.ok
+                ? (document.getElementById("apiStatus").className = "status-indicator status-online",
+                   document.getElementById("apiStatusText").textContent = "API连接正常")
+                : (document.getElementById("apiStatus").className = "status-indicator status-offline",
+                   document.getElementById("apiStatusText").textContent = "API连接失败"))
+            .catch(() => {
+                document.getElementById("apiStatus").className = "status-indicator status-offline";
+                document.getElementById("apiStatusText").textContent = "API连接失败";
+            });
+
+        Chat.loadMemories();
+
+        document.getElementById("forgetAllBtn").addEventListener("click", () => Chat.forgetAll());
+        document.getElementById("forgetSpecificBtn").addEventListener("click", () => {
+            const val = document.getElementById("specificMemory").value.trim();
+            if (!val) { alert("请输入要忘记的记忆内容"); return; }
+            Chat.forgetSpecific(val);
+        });
+
+        if (typeof PIXI === "undefined" || typeof PIXI.live2d === "undefined" ||
+            typeof PIXI.live2d.Live2DModel === "undefined") {
+            document.getElementById("cdnError").style.display = "block";
+            document.getElementById("live2dPlaceholder").textContent = "Live2D SDK加载失败，请刷新页面重试！";
+        } else {
+            PIXI.live2d.Live2DModel.registerTicker(PIXI.Ticker);
+            Live2D.loadModel(MODEL_PATH).catch(() => {});
+        }
+    });
+</script>
+</body>
+</html>

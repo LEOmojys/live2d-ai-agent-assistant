@@ -1,0 +1,21 @@
+# Core project runtime (conflict-free dedicated environment)
+# This set is intended for the Flask app, mem0 memory pipeline, agent runtime,
+# and the evaluation framework.
+
+Flask==1.1.4
+flask_cors==6.0.1
+Flask_SocketIO==5.3.0
+
+numpy==2.3.3
+openai==1.109.1
+pydantic-ai==1.103.0
+
+mem0ai==0.1.116
+protobuf==5.29.5
+chromadb==1.0.20
+sentence-transformers==5.1.0
+transformers==4.45.0
+tokenizers==0.20.3
+huggingface-hub==0.36.2
+
+PyYAML==6.0.2
